@@ -17,14 +17,16 @@ android/   Kotlin, Jetpack Compose, CameraX, ML Kit
 
 ## Запуск
 
-Нужна Java 21. Node Maven скачает сам.
+Нужна Java 21, а для сборки ещё Maven (Node он скачает сам).
 
 ```bash
-mvn package
-java -jar server/target/realme.jar
+./send.sh       # сторона отправки: http://localhost:8081, доступна только с этого компьютера
+./receive.sh    # сторона приёма: порт 8080, печатает адрес для телефона
 ```
 
-Откройте http://localhost:8080 на каждой стороне. Данные лежат в `./data`, другую папку задаёт переменная `REALME_DATA`, другой порт — `--server.port=9090`.
+При первом запуске скрипт соберёт приложение, после обновления кода пересоберите его: `./send.sh --build`. На компьютер без исходников и Maven достаточно скопировать в одну папку `send.sh`, `receive.sh`, `common.sh` и `realme.jar` из `server/target`.
+
+Порт, адрес и папка данных задаются переменными: `PORT=9090 REALME_DATA=/srv/realme ./receive.sh`. По умолчанию данные лежат в `data/send` и `data/receive`, поэтому обе стороны можно запустить и на одном компьютере.
 
 Android (нужен Android SDK):
 
