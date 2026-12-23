@@ -99,7 +99,7 @@ function makePlayback() {
   playback = usePlayback(
     transfer.value,
     (indexes) => outgoing.frames(transfer.value.id, indexes),
-    () => ({ fps: send.fps, noise: send.noise, scale: 4 }),
+    () => ({ fps: send.fps, noise: send.noise, bg: THEMES[game.theme].bg, cell: THEMES[game.theme].cell }),
   )
 }
 
@@ -317,11 +317,8 @@ onBeforeUnmount(() => {
 
     <p v-if="hint" class="flash">{{ hint }}</p>
 
-    <!-- QR по вызову: маленький, с краю -->
-    <div v-show="qrVisible" class="corner">
-      <canvas ref="qr" aria-label="QR-код"></canvas>
-      <span v-if="frame" class="tag">{{ frame.cycle }}·{{ frame.position }}</span>
-    </div>
+    <!-- QR по вызову: клетками поля, в углу, без подложки -->
+    <div v-show="qrVisible" class="corner"><canvas ref="qr" aria-label="QR-код"></canvas></div>
 
     <!-- Спрятанная консоль передачи -->
     <div v-if="transferOpen" class="console">
@@ -382,9 +379,8 @@ button, .file { padding: 11px 16px; border: 0; border-radius: 9px; background: #
 .controls button { padding: 8px 12px; font-size: 0.85rem; }
 
 .flash { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0b1020e6; padding: 8px 16px; border-radius: 8px; }
-.corner { position: fixed; bottom: 16px; right: 16px; background: #fff; padding: 6px; border-radius: 8px; box-shadow: 0 6px 24px #0008; }
-.corner canvas { display: block; width: 200px; height: 200px; image-rendering: pixelated; }
-.corner .tag { position: absolute; top: 2px; right: 6px; font-size: 10px; color: #0b1020aa; font-variant-numeric: tabular-nums; }
+.corner { position: fixed; bottom: 0; right: 0; padding: 18px; }
+.corner canvas { display: block; image-rendering: pixelated; }
 
 .console { position: fixed; top: 0; right: 0; width: 320px; max-height: 100vh; overflow: auto; display: grid; gap: 10px; align-content: start; padding: 22px; background: #0d1324F7; border-left: 1px solid #ffffff22; }
 .console hr { border: 0; border-top: 1px solid #ffffff22; margin: 2px 0; }
