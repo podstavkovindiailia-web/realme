@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сторона приёма: получает чанки с телефона и склеивает архив.
+# Приложение-приёмник: принимает чанки с телефона и склеивает архив.
 #
 #   ./receive.sh            запустить
 #   ./receive.sh --build    пересобрать и запустить
@@ -8,6 +8,7 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
+APP=receiver
 . ./common.sh
 
 PORT="${PORT:-8080}"
@@ -19,17 +20,17 @@ find_java
 find_jar "${1:-}"
 find_port
 
-URL="http://localhost:$PORT/#receive"
+URL="http://localhost:$PORT/"
 echo
-echo "  ПРИЁМ: $URL"
-echo "  Адрес сервера для приложения на телефоне (телефон должен быть в той же сети):"
+echo "  ПРИЁМНИК: $URL"
+echo "  Адрес сервера для приложения на телефоне (та же сеть):"
 ADDRESSES=$(lan_addresses)
 if [ -n "$ADDRESSES" ]; then
   echo "$ADDRESSES" | while read -r ip; do echo "      $ip:$PORT"; done
 else
   echo "      <IP этого компьютера>:$PORT"
 fi
-echo "  Остановить сервер: Ctrl+C"
+echo "  Остановить: Ctrl+C"
 echo
 open_when_ready "$URL"
 run_server

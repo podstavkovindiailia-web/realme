@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: realme-sender
+server:
+  port: 8081
+realme:
+  # Здесь лежат подготовленные к отправке передачи. Чистится при запуске.
+  data-dir: ${REALME_DATA:data}
+  # Защита от случайной передачи на часы и от мусорных запросов.
+  max-chunks: 200000

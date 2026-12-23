@@ -6,13 +6,16 @@
 2. **Телефон.** Приложение читает QR с экрана и передаёт их на принимающий сервер.
 3. **Принимающая сторона.** Сервер складывает чанки в любом порядке, а когда получены все, склеивает архив, проверяет SHA-256 и показывает «Готово».
 
-Обе стороны используют один и тот же сервер: на вкладке «Отправить» показывают QR, на вкладке «Принять» следят за приёмом.
+**Отправитель и приёмник — два независимых приложения** со своей сборкой и запуском. Общего кода у них только две библиотеки: формат QR и формат пакета.
 
 ```
-protocol/  Kotlin: формат QR, общий для сервера и телефона
-server/    Kotlin, Spring Boot, Maven
-web/       Vue 3, Vite: собирается Maven-ом и попадает в jar
-android/   Kotlin, Jetpack Compose, CameraX, ML Kit
+protocol/      Kotlin: формат QR, общий для приложений и телефона
+archive/       Kotlin: формат пакета (архив + SHA-256), общий для sender и receiver
+sender/        приложение-отправитель (Spring Boot, Maven) + web-sender/ (Vue, игра «Жизнь»)
+receiver/      приложение-приёмник (Spring Boot, Maven) + web-receiver/ (Vue)
+web-sender/    Vue 3: игра-отправитель, собирается Maven-ом в sender.jar
+web-receiver/  Vue 3: приёмник, собирается Maven-ом в receiver.jar
+android/       Kotlin, Jetpack Compose, CameraX, ML Kit
 ```
 
 ## Запуск
@@ -24,7 +27,7 @@ android/   Kotlin, Jetpack Compose, CameraX, ML Kit
 ./receive.sh    # сторона приёма: порт 8080, печатает адрес для телефона
 ```
 
-При первом запуске скрипт соберёт приложение, после обновления кода пересоберите его: `./send.sh --build`. На компьютер без исходников и Maven достаточно скопировать в одну папку `send.sh`, `receive.sh`, `common.sh` и `realme.jar` из `server/target`.
+`send.sh` запускает отправителя (`sender.jar`), `receive.sh` — приёмника (`receiver.jar`). Это разные приложения, обычно на разных компьютерах. При первом запуске скрипт соберёт только своё приложение; после правок пересоберите: `./send.sh --build`. На компьютер без исходников и Maven достаточно скопировать в одну папку `send.sh`, `common.sh` и `sender.jar` (для приёма — `receive.sh`, `common.sh` и `receiver.jar`).
 
 Порт, адрес и папка данных задаются переменными: `PORT=9090 REALME_DATA=/srv/realme ./receive.sh`. Если порт занят, скрипт возьмёт следующий свободный и напечатает его. По умолчанию данные лежат в `data/send` и `data/receive`, поэтому обе стороны можно запустить и на одном компьютере.
 
@@ -76,8 +79,10 @@ cd android && ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.
 ## Разработка
 
 ```bash
-mvn package                              # всё вместе с тестами
-cd web && npm run dev                    # веб с автообновлением, API берётся с localhost:8080
-cd web && npm test
+mvn package                              # обе приложения и общие библиотеки, с тестами
+mvn -pl sender -am package               # только отправитель
+mvn -pl receiver -am package             # только приёмник
+cd web-sender && npm run dev             # игра с автообновлением (API с localhost:8081)
+cd web-receiver && npm run dev           # приёмник (API с localhost:8080)
 cd android && ./gradlew testDebugUnitTest
 ```

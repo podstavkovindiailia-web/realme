@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сторона отправки: сжимает папку и показывает QR.
+# Приложение-отправитель (игра «Жизнь» с замаскированной передачей).
 #
 #   ./send.sh            запустить
 #   ./send.sh --build    пересобрать и запустить
@@ -8,6 +8,7 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
+APP=sender
 . ./common.sh
 
 PORT="${PORT:-8081}"
@@ -19,11 +20,10 @@ find_java
 find_jar "${1:-}"
 find_port
 
-URL="http://localhost:$PORT/#send"
+URL="http://localhost:$PORT/"
 echo
-echo "  ОТПРАВКА: $URL"
-echo "  Выберите папку или архив: показ QR начнётся сам."
-echo "  Остановить сервер: Ctrl+C"
+echo "  ОТПРАВИТЕЛЬ (игра «Жизнь»): $URL"
+echo "  Выберите папку или архив, QR вызывается в игре. Остановить: Ctrl+C"
 echo
 open_when_ready "$URL"
 run_server

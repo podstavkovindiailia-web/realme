@@ -17,7 +17,9 @@
 
     <modules>
         <module>protocol</module>
-        <module>server</module>
+        <module>archive</module>
+        <module>sender</module>
+        <module>receiver</module>
     </modules>
 
     <properties>

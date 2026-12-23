@@ -20,19 +20,20 @@ find_java() {
 
 has_web_page() { grep -qa 'BOOT-INF/classes/static/index.html' "$1"; }
 
-# Готовый realme.jar рядом со скриптом важнее сборки: так сторону можно запустить без исходников.
+# $APP — sender или receiver. Готовый jar рядом со скриптом важнее сборки:
+# так приложение можно запустить без исходников и без Maven.
 find_jar() {
   if [ "${1:-}" != --build ]; then
-    for JAR in realme.jar server/target/realme.jar; do
+    for JAR in "$APP.jar" "$APP/target/$APP.jar"; do
       if [ -f "$JAR" ] && has_web_page "$JAR"; then return; fi
     done
   fi
-  JAR=server/target/realme.jar
-  [ -f pom.xml ] || die "рядом со скриптом нет ни целого realme.jar, ни исходников"
-  command -v mvn >/dev/null || die "для сборки нужен Maven. Либо положите готовый realme.jar рядом со скриптом"
-  echo "Собираю приложение, первый раз это займёт несколько минут..."
-  mvn -q -B -DskipTests package || die "сборка не удалась"
-  has_web_page "$JAR" || die "в сборку не попала веб-страница, пришлите вывод команды: mvn -DskipTests package"
+  JAR="$APP/target/$APP.jar"
+  [ -f pom.xml ] || die "рядом со скриптом нет ни $APP.jar, ни исходников"
+  command -v mvn >/dev/null || die "для сборки нужен Maven. Либо положите рядом со скриптом готовый $APP.jar"
+  echo "Собираю приложение ($APP), первый раз это займёт несколько минут..."
+  mvn -q -B -DskipTests -pl "$APP" -am package || die "сборка не удалась"
+  has_web_page "$JAR" || die "в сборку не попала веб-страница, пришлите вывод: mvn -DskipTests -pl $APP -am package"
 }
 
 # Если порт занят другой программой, берёт следующий свободный: иначе в браузере откроется чужая страница.
@@ -53,7 +54,7 @@ open_when_ready() {
   (
     for _ in $(seq 60); do
       kill -0 $$ 2>/dev/null || exit
-      if curl -sf -o /dev/null "http://localhost:$PORT/api/incoming"; then
+      if curl -sf -o /dev/null "http://localhost:$PORT/"; then
         "$opener" "$url" >/dev/null 2>&1
         exit
       fi
