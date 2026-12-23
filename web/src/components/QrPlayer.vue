@@ -1,22 +1,31 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import { outgoing } from '../api.js'
-import { createFrameQueue } from '../frameQueue.js'
+import { createFrameQueue, REPEAT_SHARE } from '../frameQueue.js'
 import { formatDuration, formatSize } from '../format.js'
 
-const props = defineProps({ transfer: { type: Object, required: true } })
+const props = defineProps({ transfer: { type: Object, required: true }, autostart: Boolean })
 defineEmits(['reset'])
 
 const canvas = ref(null)
 const running = ref(false)
 const fps = ref(5)
+const noise = ref(20)
 const frame = ref(null)
 const error = ref('')
-const cycleTime = computed(() => formatDuration((props.transfer.totalChunks / fps.value) * 1000))
+const cycleTime = computed(() => {
+  const useful = 1 - noise.value / 100 - REPEAT_SHARE
+  return formatDuration((props.transfer.totalChunks / useful / fps.value) * 1000)
+})
+const onScreen = computed(() => {
+  const { kind, index } = frame.value
+  return kind === 'noise' ? 'шум' : `${kind === 'repeat' ? 'повтор' : 'чанк'} № ${index + 1}`
+})
 
 const queue = createFrameQueue({
   total: props.transfer.totalChunks,
+  noiseShare: () => noise.value / 100,
   fetchFrames: (indexes) => outgoing.frames(props.transfer.id, indexes),
 })
 let run = 0
@@ -63,14 +72,15 @@ const draw = (text) =>
     scale: 8,
   })
 
+onMounted(() => props.autostart && start())
 onBeforeUnmount(stop)
 </script>
 
 <template>
   <section class="player">
     <div class="screen">
-      <canvas v-show="frame" ref="canvas" role="img" aria-label="QR-код текущего чанка"></canvas>
-      <p v-if="!frame">Наведите телефон на это место и запустите показ</p>
+      <canvas v-show="frame" ref="canvas" role="img" aria-label="QR-код"></canvas>
+      <p v-if="!frame">Здесь появятся QR</p>
     </div>
 
     <div class="card">
@@ -83,20 +93,21 @@ onBeforeUnmount(stop)
       <dl v-if="frame">
         <dt>Круг</dt>
         <dd>{{ frame.cycle }}</dd>
-        <dt>Показано в круге</dt>
+        <dt>Чанков в круге</dt>
         <dd>{{ frame.position }} из {{ transfer.totalChunks }}</dd>
-        <dt>Чанк на экране</dt>
-        <dd>№ {{ frame.index + 1 }}</dd>
+        <dt>На экране</dt>
+        <dd>{{ onScreen }}</dd>
       </dl>
 
       <label class="field">
         Скорость: {{ fps }} QR в секунду, круг около {{ cycleTime }}
         <input v-model.number="fps" type="range" min="1" max="12" />
       </label>
-      <p class="hint">
-        Чанки идут вразнобой и по кругу, пока вы не остановите показ. Остановите, когда на принимающей стороне появится
-        «Готово».
-      </p>
+      <label class="field">
+        Лишние QR с шумом: {{ noise }}%
+        <input v-model.number="noise" type="range" min="0" max="50" step="5" />
+        <small>Приёмник их пропускает. Новое значение действует со следующего круга.</small>
+      </label>
       <p class="hint hash">SHA-256: {{ transfer.sha256 }}</p>
       <button class="secondary" @click="$emit('reset')">Новая передача</button>
     </div>

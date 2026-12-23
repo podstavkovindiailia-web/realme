@@ -26,7 +26,10 @@ import java.util.zip.ZipOutputStream
 data class CreateOutgoing(val name: String)
 data class CreatedOutgoing(val id: String)
 data class FinishOutgoing(val chunkSize: Int)
-data class FramesRequest(val indexes: List<Int>)
+
+/** null вместо номера чанка — лишний QR с белым шумом. */
+data class FramesRequest(val indexes: List<Int?>)
+
 data class FramesResponse(val frames: List<String>)
 data class OutgoingInfo(
     val id: String,
@@ -37,15 +40,35 @@ data class OutgoingInfo(
     val totalChunks: Int,
 )
 
-/** Архив, который наполняется файлами из браузера. Файлы сразу сжимаются, на диск по отдельности не пишутся. */
+/**
+ * Будущий архив: либо zip, который наполняется файлами из браузера, либо готовый архив пользователя.
+ * Файлы сразу сжимаются, на диск по отдельности не пишутся.
+ */
 private class Draft(val name: String, val dir: Path) {
-    val archive: Path = dir.resolve("archive.zip")
+    val archive: Path = dir.resolve("archive")
     private val zip = ZipOutputStream(Files.newOutputStream(archive).buffered())
     private val paths = HashSet<String>()
     private var broken = false
+    private var uploadedName: String? = null
+    val archiveName: String get() = uploadedName ?: "$name.zip"
+
+    /** Готовый архив передаётся как есть, без повторного сжатия. */
+    @Synchronized
+    fun upload(content: InputStream) {
+        if (paths.isNotEmpty() || uploadedName != null) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "В этой передаче уже есть файлы")
+        }
+        broken = true
+        runCatching { zip.close() }
+        val size = Files.newOutputStream(archive).use { content.copyTo(it) }
+        if (size == 0L) throw ApiException(HttpStatus.BAD_REQUEST, "Архив пустой")
+        uploadedName = name
+        broken = false
+    }
 
     @Synchronized
     fun add(rawPath: String, content: InputStream) {
+        if (uploadedName != null) throw ApiException(HttpStatus.BAD_REQUEST, "Архив уже загружен")
         val path = cleanPath(rawPath)
         if (!paths.add(path)) throw ApiException(HttpStatus.BAD_REQUEST, "Файл $path уже добавлен")
         broken = true // останется true, если загрузка оборвётся посреди файла
@@ -57,8 +80,9 @@ private class Draft(val name: String, val dir: Path) {
 
     @Synchronized
     fun finish() {
-        if (paths.isEmpty()) throw ApiException(HttpStatus.BAD_REQUEST, "Нет файлов для передачи")
         if (broken) throw ApiException(HttpStatus.CONFLICT, "Загрузка файла оборвалась, начните заново")
+        if (uploadedName != null) return
+        if (paths.isEmpty()) throw ApiException(HttpStatus.BAD_REQUEST, "Нет файлов для передачи")
         zip.close()
     }
 
@@ -96,11 +120,13 @@ class OutgoingService(private val properties: RealmeProperties) {
     fun create(name: String): String {
         val clean = name.trim().replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").take(100).ifEmpty { "archive" }
         val id = FrameCodec.idToHex(randomBytes(8))
-        drafts[id] = Draft("$clean.zip", Files.createDirectory(root.resolve(id)))
+        drafts[id] = Draft(clean, Files.createDirectory(root.resolve(id)))
         return id
     }
 
     fun addFile(id: String, path: String, content: InputStream) = draft(id).add(path, content)
+
+    fun uploadArchive(id: String, content: InputStream) = draft(id).upload(content)
 
     fun finish(id: String, chunkSize: Int): OutgoingInfo {
         if (chunkSize !in MIN_CHUNK_SIZE..FrameCodec.MAX_CHUNK_SIZE) {
@@ -111,7 +137,7 @@ class OutgoingService(private val properties: RealmeProperties) {
         }
         val draft = draft(id)
         draft.finish()
-        val manifest = Manifest(draft.name, Files.size(draft.archive), Package.sha256(draft.archive))
+        val manifest = Manifest(draft.archiveName, Files.size(draft.archive), Package.sha256(draft.archive))
         val packageFile = draft.dir.resolve("package.bin")
         Package.write(draft.archive, manifest, packageFile)
         Files.delete(draft.archive)
@@ -132,15 +158,19 @@ class OutgoingService(private val properties: RealmeProperties) {
 
     fun info(id: String): OutgoingInfo = outgoing(id).info
 
-    /** Тексты QR для чанков в запрошенном порядке. Соль новая при каждом вызове. */
-    fun frames(id: String, indexes: List<Int>): List<String> {
+    /**
+     * Тексты QR для чанков в запрошенном порядке, соль новая при каждом вызове.
+     * На месте null — шум: с виду такой же QR, но внутри случайные байты, и приёмник отбросит его по CRC.
+     */
+    fun frames(id: String, indexes: List<Int?>): List<String> {
         val outgoing = outgoing(id)
         val info = outgoing.info
-        if (indexes.size > MAX_FRAMES_PER_REQUEST || indexes.any { it !in 0 until info.totalChunks }) {
+        if (indexes.size > MAX_FRAMES_PER_REQUEST || indexes.any { it != null && it !in 0 until info.totalChunks }) {
             throw ApiException(HttpStatus.BAD_REQUEST, "Некорректный список чанков")
         }
         return RandomAccessFile(outgoing.packageFile.toFile(), "r").use { file ->
             indexes.map { index ->
+                if (index == null) return@map FrameCodec.noise(info.chunkSize, ::randomBytes)
                 val offset = index.toLong() * info.chunkSize
                 val payload = ByteArray(minOf(info.chunkSize.toLong(), file.length() - offset).toInt())
                 file.seek(offset)
@@ -184,6 +214,10 @@ class OutgoingController(private val service: OutgoingService) {
     @PostMapping("/{id}/files")
     fun addFile(@PathVariable id: String, @RequestParam path: String, request: HttpServletRequest) =
         service.addFile(id, path, request.inputStream)
+
+    @PostMapping("/{id}/archive")
+    fun uploadArchive(@PathVariable id: String, request: HttpServletRequest) =
+        service.uploadArchive(id, request.inputStream)
 
     @PostMapping("/{id}/finish")
     fun finish(@PathVariable id: String, @RequestBody body: FinishOutgoing) = service.finish(id, body.chunkSize)

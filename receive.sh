@@ -7,15 +7,17 @@
 # Переменные: PORT (8080), HOST (0.0.0.0), REALME_DATA (data/receive), NO_BROWSER=1
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$DIR/common.sh"
+cd "$DIR"
+. ./common.sh
 
 PORT="${PORT:-8080}"
 # Телефон приходит по сети, поэтому сервер слушает все адреса.
 HOST="${HOST:-0.0.0.0}"
-DATA="${REALME_DATA:-$DIR/data/receive}"
+DATA="${REALME_DATA:-data/receive}"
 
 find_java
 find_jar "${1:-}"
+find_port
 
 URL="http://localhost:$PORT/#receive"
 echo

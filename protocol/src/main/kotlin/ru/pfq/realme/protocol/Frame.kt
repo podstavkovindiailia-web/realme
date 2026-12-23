@@ -52,7 +52,11 @@ object FrameCodec {
         return PREFIX + Base45.encode(salt + body)
     }
 
-    /** null, если это посторонний QR или он прочитан с ошибкой. */
+    /** Код из случайных байтов: снаружи не отличается от полного чанка, но [decode] вернёт для него null. */
+    fun noise(chunkSize: Int, randomBytes: (Int) -> ByteArray): String =
+        PREFIX + Base45.encode(randomBytes(SALT_SIZE + HEADER_SIZE + chunkSize))
+
+    /** null, если это шум, посторонний QR или код прочитан с ошибкой. */
     fun decode(text: String): Frame? {
         if (!text.startsWith(PREFIX)) return null
         val bytes = Base45.decode(text.substring(PREFIX.length)) ?: return null

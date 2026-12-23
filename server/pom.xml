@@ -45,71 +45,58 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Веб собирается вместе с сервером и попадает в jar -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>2.0.2</version>
+                <configuration>
+                    <workingDirectory>${web.dir}</workingDirectory>
+                    <installDirectory>${project.build.directory}/node</installDirectory>
+                    <nodeVersion>v22.24.0</nodeVersion>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node</id>
+                        <goals><goal>install-node-and-npm</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>npm-ci</id>
+                        <goals><goal>npm</goal></goals>
+                        <configuration><arguments>ci --no-audit --no-fund</arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>web-test</id>
+                        <phase>test</phase>
+                        <goals><goal>npm</goal></goals>
+                        <configuration>
+                            <arguments>test</arguments>
+                            <skip>${skipTests}</skip>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>web-build</id>
+                        <goals><goal>npm</goal></goals>
+                        <configuration><arguments>run build</arguments></configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-web</id>
+                        <phase>process-resources</phase>
+                        <goals><goal>copy-resources</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource><directory>${web.dir}/dist</directory></resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
-
-    <profiles>
-        <!-- Веб собирается вместе с сервером и попадает в jar. Пропустить: mvn -DskipWeb ... -->
-        <profile>
-            <id>web</id>
-            <activation>
-                <property><name>!skipWeb</name></property>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>com.github.eirslett</groupId>
-                        <artifactId>frontend-maven-plugin</artifactId>
-                        <version>2.0.2</version>
-                        <configuration>
-                            <workingDirectory>${web.dir}</workingDirectory>
-                            <installDirectory>${project.build.directory}/node</installDirectory>
-                            <nodeVersion>v22.24.0</nodeVersion>
-                        </configuration>
-                        <executions>
-                            <execution>
-                                <id>install-node</id>
-                                <goals><goal>install-node-and-npm</goal></goals>
-                            </execution>
-                            <execution>
-                                <id>npm-ci</id>
-                                <goals><goal>npm</goal></goals>
-                                <configuration><arguments>ci --no-audit --no-fund</arguments></configuration>
-                            </execution>
-                            <execution>
-                                <id>web-test</id>
-                                <phase>test</phase>
-                                <goals><goal>npm</goal></goals>
-                                <configuration>
-                                    <arguments>test</arguments>
-                                    <skip>${skipTests}</skip>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>web-build</id>
-                                <goals><goal>npm</goal></goals>
-                                <configuration><arguments>run build</arguments></configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <artifactId>maven-resources-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>copy-web</id>
-                                <phase>process-resources</phase>
-                                <goals><goal>copy-resources</goal></goals>
-                                <configuration>
-                                    <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
-                                    <resources>
-                                        <resource><directory>${web.dir}/dist</directory></resource>
-                                    </resources>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-    </profiles>
 </project>

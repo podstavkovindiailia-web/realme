@@ -53,6 +53,16 @@ class FrameCodecTest {
     }
 
     @Test
+    fun `шум выглядит как чанк, но не распознаётся`() {
+        val real = FrameCodec.encode(Frame(id, 0, 2, 600, Random.nextBytes(600)), salt())
+        repeat(1000) {
+            val noise = FrameCodec.noise(600, Random::nextBytes)
+            assertEquals(real.length, noise.length)
+            assertNull(FrameCodec.decode(noise))
+        }
+    }
+
+    @Test
     fun `посторонние и испорченные коды отбрасываются`() {
         assertNull(FrameCodec.decode("https://example.com"))
         assertNull(FrameCodec.decode("RLM1:"))

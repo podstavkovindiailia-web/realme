@@ -21,6 +21,7 @@ export const outgoing = {
   create: (name) => request('POST', '/api/outgoing', { json: { name } }),
   addFile: (id, path, file) =>
     request('POST', `/api/outgoing/${id}/files?path=${encodeURIComponent(path)}`, { body: file }),
+  uploadArchive: (id, file) => request('POST', `/api/outgoing/${id}/archive`, { body: file }),
   finish: (id, chunkSize) => request('POST', `/api/outgoing/${id}/finish`, { json: { chunkSize } }),
   info: (id) => request('GET', `/api/outgoing/${id}`),
   frames: async (id, indexes) => (await request('POST', `/api/outgoing/${id}/frames`, { json: { indexes } })).frames,

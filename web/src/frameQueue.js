@@ -1,36 +1,55 @@
-/** Все номера от 0 до total-1 в случайном порядке. Круг не начинается с чанка, которым закончился прошлый. */
-export function shuffledCycle(total, previous = -1, random = Math.random) {
+/** Все номера от 0 до total-1 в случайном порядке. */
+export function shuffle(total, random = Math.random) {
   const order = Array.from({ length: total }, (_, i) => i)
   for (let i = total - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[order[i], order[j]] = [order[j], order[i]]
   }
-  if (total > 1 && order[0] === previous) [order[0], order[total - 1]] = [order[total - 1], order[0]]
   return order
 }
 
+/** Доля повторов среди показанных QR. */
+export const REPEAT_SHARE = 0.1
+
 /**
- * Бесконечная очередь кадров: круг за кругом, в каждом круге каждый чанк ровно один раз и в новом порядке.
- * Тексты запрашиваются у сервера пачками заранее, чтобы показ не ждал сети.
+ * Один круг показа. Каждый чанк встречается хотя бы раз, иначе передача могла бы не закончиться,
+ * а между ними в случайных местах стоят повторы и шум.
+ *
+ * kind: 'chunk' | 'repeat' | 'noise'; у шума index = null; position — сколько разных чанков уже показано в круге.
  */
-export function createFrameQueue({ total, fetchFrames, batchSize = 50, random = Math.random }) {
+export function chaoticCycle(total, noiseShare, random = Math.random) {
+  const frames = []
+  shuffle(total, random).forEach((index, shown) => {
+    for (;;) {
+      const dice = random()
+      if (dice < noiseShare) frames.push({ kind: 'noise', index: null, position: shown })
+      else if (dice < noiseShare + REPEAT_SHARE)
+        frames.push({ kind: 'repeat', index: Math.floor(random() * total), position: shown })
+      else break
+    }
+    frames.push({ kind: 'chunk', index, position: shown + 1 })
+  })
+  return frames
+}
+
+/**
+ * Бесконечная очередь кадров, круг за кругом. Тексты запрашиваются у сервера пачками заранее,
+ * чтобы показ не ждал сети. noiseShare — функция: новое значение действует со следующего круга.
+ */
+export function createFrameQueue({ total, noiseShare, fetchFrames, batchSize = 50, random = Math.random }) {
   const ready = []
-  let order = []
+  let planned = []
   let cycle = 0
-  let last = -1
+  let failed = null // пачка, которую не удалось загрузить: её чанки не должны выпасть из круга
   let loading = null
 
   function takeBatch() {
-    if (!order.length) {
-      order = shuffledCycle(total, last, random)
-      last = order[total - 1]
+    if (!planned.length) {
       cycle++
+      planned = chaoticCycle(total, noiseShare(), random).map((frame) => ({ ...frame, cycle }))
     }
-    const start = total - order.length
-    return order.splice(0, batchSize).map((index, i) => ({ index, cycle, position: start + i + 1 }))
+    return planned.splice(0, batchSize)
   }
-
-  let failed = null // пачка, которую не удалось загрузить: её чанки не должны выпасть из круга
 
   function load() {
     loading ??= (async () => {
@@ -44,7 +63,7 @@ export function createFrameQueue({ total, fetchFrames, batchSize = 50, random = 
   }
 
   return {
-    /** Следующий кадр: { index, cycle, position, text }. */
+    /** Следующий кадр: { kind, index, cycle, position, text }. */
     async next() {
       while (!ready.length) await load()
       const frame = ready.shift()

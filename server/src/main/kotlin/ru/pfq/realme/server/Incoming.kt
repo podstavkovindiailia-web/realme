@@ -62,7 +62,7 @@ data class IncomingInfo(
 
 data class ReceiveRequest(val frames: List<String>)
 
-/** rejected — сколько QR не удалось разобрать; transfers — состояние передач, которых коснулся запрос. */
+/** rejected — сколько QR отброшено (шум, посторонние, испорченные); transfers — состояние передач, которых коснулся запрос. */
 data class ReceiveResponse(val accepted: Int, val duplicates: Int, val rejected: Int, val transfers: List<IncomingInfo>)
 
 /**
@@ -70,7 +70,7 @@ data class ReceiveResponse(val accepted: Int, val duplicates: Int, val rejected:
  * ```
  * {id}/transfer.properties   total, chunkSize, startedAt; после склейки ещё name, size, sha256
  * {id}/chunks/{номер}        полученные чанки, после склейки удаляются
- * {id}/archive.zip           готовый архив
+ * {id}/archive               готовый архив
  * ```
  */
 private class Incoming(val id: String, val dir: Path, private val meta: Properties) {
@@ -81,7 +81,7 @@ private class Incoming(val id: String, val dir: Path, private val meta: Properti
     val total = meta.getProperty("total").toInt()
     val chunkSize = meta.getProperty("chunkSize").toInt()
     val startedAt: Instant = Instant.parse(meta.getProperty("startedAt"))
-    val archive: Path = dir.resolve("archive.zip")
+    val archive: Path = dir.resolve("archive")
     private var status = IncomingStatus.RECEIVING
 
     init {
@@ -246,7 +246,7 @@ class IncomingController(private val service: IncomingService) {
         val disposition = ContentDisposition.attachment().filename(info.name!!, Charsets.UTF_8).build()
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-            .contentType(MediaType.parseMediaType("application/zip"))
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .body(FileSystemResource(file))
     }
 

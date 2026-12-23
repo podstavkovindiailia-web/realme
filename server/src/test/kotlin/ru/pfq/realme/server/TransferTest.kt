@@ -68,6 +68,35 @@ class TransferTest {
     }
 
     @Test
+    fun `готовый архив передаётся байт в байт и со своим именем`() {
+        val sender = OutgoingService(properties())
+        val receiver = IncomingService(properties())
+        val archive = Random.nextBytes(12_345)
+        val id = sender.create("исходники.tar.gz")
+        sender.uploadArchive(id, archive.inputStream())
+        assertFailsWith<ApiException> { sender.addFile(id, "a", "x".byteInputStream()) }
+        val sent = sender.finish(id, 700)
+        receiver.receive(sender.frames(id, (0 until sent.totalChunks).shuffled()))
+
+        val (info, file) = receiver.archive(id)
+        assertEquals("исходники.tar.gz", info.name)
+        assertContentEquals(archive, file.readBytes())
+    }
+
+    @Test
+    fun `шумовые QR приёмник пропускает`() {
+        val sender = OutgoingService(properties())
+        val receiver = IncomingService(properties())
+        val sent = sender.prepare()
+        val order = (0 until sent.totalChunks).flatMap { listOf(it, null, it) }.shuffled()
+        val got = receiver.receive(sender.frames(sent.id, order))
+        assertEquals(sent.totalChunks, got.accepted)
+        assertEquals(sent.totalChunks, got.duplicates)
+        assertEquals(sent.totalChunks, got.rejected)
+        assertEquals(IncomingStatus.READY, got.transfers.single().status)
+    }
+
+    @Test
     fun `один чанк каждый раз кодируется по-новому`() {
         val sender = OutgoingService(properties())
         val id = sender.prepare().id

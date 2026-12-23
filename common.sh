@@ -1,5 +1,8 @@
 # Общая часть send.sh и receive.sh, отдельно не запускается.
 
+# Без UTF-8 Java не откроет jar в папке с кириллицей, например «Загрузки».
+[ "$(locale charmap 2>/dev/null)" = UTF-8 ] || export LC_ALL=C.UTF-8
+
 die() { echo "Ошибка: $*" >&2; exit 1; }
 
 case "${1:-}" in
@@ -15,16 +18,31 @@ find_java() {
   [ "${version:-0}" -ge 21 ] || die "нужна Java 21 или новее, найдена ${version:-неизвестная}"
 }
 
+has_web_page() { grep -qa 'BOOT-INF/classes/static/index.html' "$1"; }
+
 # Готовый realme.jar рядом со скриптом важнее сборки: так сторону можно запустить без исходников.
 find_jar() {
-  JAR="$DIR/realme.jar"
-  if [ -f "$JAR" ] && [ "${1:-}" != --build ]; then return; fi
-  JAR="$DIR/server/target/realme.jar"
-  if [ -f "$JAR" ] && [ "${1:-}" != --build ]; then return; fi
-  [ -f "$DIR/pom.xml" ] || die "рядом со скриптом нет ни realme.jar, ни исходников"
+  if [ "${1:-}" != --build ]; then
+    for JAR in realme.jar server/target/realme.jar; do
+      if [ -f "$JAR" ] && has_web_page "$JAR"; then return; fi
+    done
+  fi
+  JAR=server/target/realme.jar
+  [ -f pom.xml ] || die "рядом со скриптом нет ни целого realme.jar, ни исходников"
   command -v mvn >/dev/null || die "для сборки нужен Maven. Либо положите готовый realme.jar рядом со скриптом"
   echo "Собираю приложение, первый раз это займёт несколько минут..."
-  (cd "$DIR" && mvn -q -B -DskipTests package) || die "сборка не удалась"
+  mvn -q -B -DskipTests package || die "сборка не удалась"
+  has_web_page "$JAR" || die "в сборку не попала веб-страница, пришлите вывод команды: mvn -DskipTests package"
+}
+
+# Если порт занят другой программой, берёт следующий свободный: иначе в браузере откроется чужая страница.
+find_port() {
+  local wanted=$PORT
+  while (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; do
+    PORT=$((PORT + 1))
+    [ "$PORT" -lt $((wanted + 50)) ] || die "порты $wanted-$PORT заняты"
+  done
+  [ "$PORT" = "$wanted" ] || echo "Порт $wanted занят другой программой, запускаю на $PORT."
 }
 
 # Открывает страницу, когда сервер начнёт отвечать. NO_BROWSER=1 отключает.
