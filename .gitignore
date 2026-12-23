@@ -1,0 +1,13 @@
+target/
+build/
+node_modules/
+web/dist/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
+data/
+android/local.properties
