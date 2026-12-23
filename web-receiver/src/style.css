@@ -1,0 +1,96 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f5f4, #131816);
+  --card: light-dark(#ffffff, #1d2421);
+  --text: light-dark(#17201c, #e6ece9);
+  --muted: light-dark(#5a6862, #9aa8a2);
+  --line: light-dark(#d5dcd9, #35403b);
+  --accent: light-dark(#0b5f8a, #6cbce6);
+  --on-accent: light-dark(#ffffff, #0a1c26);
+  --ready: light-dark(#14713d, #59d08d);
+  --ready-bg: light-dark(#e2f5e9, #173525);
+  --danger: light-dark(#a92b22, #ff9389);
+  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, main { max-width: 1200px; margin: 0 auto; padding: 16px 20px; }
+header { display: flex; align-items: center; gap: 32px; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.25rem; margin: 0; overflow-wrap: anywhere; }
+p { margin: 0; }
+
+nav { display: flex; gap: 4px; }
+nav button { background: none; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; }
+nav button[aria-current] { color: var(--text); border-color: var(--accent); }
+
+.card {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 24px;
+}
+main > .card { max-width: 680px; }
+main > * + * { margin-top: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+button, .button {
+  display: inline-block;
+  justify-self: start;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button.stop { background: var(--danger); color: light-dark(#fff, #2b0906); }
+.secondary { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+:focus-visible, .button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.field { display: grid; gap: 6px; }
+.field input { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: baseline; }
+small, .hint { color: var(--muted); font-size: 0.875rem; }
+.hash { overflow-wrap: anywhere; }
+.error { color: var(--danger); font-weight: 600; }
+
+.player { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+/* Фон под QR белый и в тёмной теме: сканеру нужны светлые поля. */
+.screen { display: grid; place-items: center; background: #fff; color: #4d5a55; border-radius: 10px; min-height: 320px; text-align: center; }
+.screen canvas { width: min(100%, calc(100vh - 110px)) !important; height: auto !important; }
+dl { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.status { font-size: 1.25rem; font-weight: 700; }
+.ready { border-color: var(--ready); }
+.ready .status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: -24px -24px 0;
+  padding: 20px 24px;
+  border-radius: 9px 9px 0 0;
+  background: var(--ready-bg);
+  color: var(--ready);
+  font-size: 2rem;
+}
+.failed .status { color: var(--danger); }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.ready progress { accent-color: var(--ready); }
+
+@media (max-width: 860px) {
+  .player { grid-template-columns: 1fr; }
+}

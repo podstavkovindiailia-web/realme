@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: realme-receiver
+server:
+  port: 8080
+realme:
+  # Здесь лежат принятые архивы и недокачанные передачи. Переживает перезапуск.
+  data-dir: ${REALME_DATA:data}
+  max-chunks: 200000
